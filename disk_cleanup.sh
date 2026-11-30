@@ -891,7 +891,3 @@ log_message "INFO" "=========================================="
 
 # Final Telegram message
 send_telegram "🏁 *Disk Cleanup Script finished* on host \`${EXEC_HOSTNAME}\`. Check logs at ${LOG_FILE} for details."
-
-log_message "INFO" "=========================================="
-log_message "INFO" "Disk Cleanup Script finished"
-log_message "INFO" "=========================================="
