@@ -186,11 +186,9 @@ check_disk_space() {
     local df_output
     df_output=$(df -B1 / | tail -1)
     local used avail size pct
-
-    used=$(echo "$df_output" | awk '{print $3}')
-    avail=$(echo "$df_output" | awk '{print $4}')
-    size=$(echo "$df_output" | awk '{print $2}')
-    pct=$(echo "$df_output" | awk '{print $5}' | tr -d '%')
+    # ⚡ Bolt: one bash read instead of four awk/tr forks on the same df line
+    read -r _ size used avail pct _ <<< "$df_output"
+    pct="${pct%"%"}"
 
     # Convert to GB
     local used_gb avail_gb size_gb
@@ -669,25 +667,16 @@ cleanup_apache_logs() {
             if $DRY_RUN; then
                 log_message "INFO" "[DRY RUN] Would clean logs in: $log_dir"
             else
-                # Rotate and clean old logs, keep recent ones
+                # Rotate and clean old logs, keep recent ones.
+                # ⚡ Bolt: one find with -mtime +30. The previous loop spawned a
+                # second `find` per log (N+1 forks) to re-check age already known.
+                # Parens required so -mtime applies to every name, not only *.old.
                 while read -r old_log; do
-                    local log_name
-                    log_name=$(basename "$old_log")
-                    # Only remove compressed/rotated old logs older than 30 days
-                    if [[ -n "$old_log" ]]; then
-                        local days_old
-                        days_old=$(find "$old_log" -mtime +30 2>/dev/null | wc -l)
-                        if [[ $days_old -gt 0 ]]; then
-                            if $DRY_RUN; then
-                                log_message "INFO" "[DRY RUN] Would remove: $old_log"
-                            else
-                                rm -f "$old_log" 2>/dev/null || true
-                                log_message "INFO" "Removed old log: $old_log"
-                                operations+=("Removed old Apache log: $old_log")
-                            fi
-                        fi
-                    fi
-                done < <(find "$log_dir" -name "*.1" -o -name "*.gz" -o -name "*.old" 2>/dev/null)
+                    [[ -z "$old_log" ]] && continue
+                    rm -f "$old_log" 2>/dev/null || true
+                    log_message "INFO" "Removed old log: $old_log"
+                    operations+=("Removed old Apache log: $old_log")
+                done < <(find "$log_dir" \( -name "*.1" -o -name "*.gz" -o -name "*.old" \) -mtime +30 2>/dev/null)
                 send_telegram "📄 *Apache logs cleanup* on *${EXEC_HOSTNAME}*. Check logs for details."
             fi
         fi
