@@ -66,10 +66,17 @@ print(f"v{maj}.{minor}.{patch}")
 ' "$LAST_TAG" "$SUBJECT")
 ```
 
-### 7. Bump the VERSION File
-This is the **only** place `VERSION` is changed during a release:
+### 7. Bump the Version Files
+This is the **only** place version sources are changed during a release.
+All three must stay in sync so CI's version-alignment check stays green:
+- `VERSION` (what the Web UI displays; must equal the tag)
+- `version.txt` (consumed by the installers and the auto-update fallback)
+- `SCRIPT_VERSION` in `disk_cleanup.sh` (what `--version` and the update check report)
+
 ```bash
 echo "$NEW_VERSION" > VERSION
+printf '%s\n' "${NEW_VERSION#v}" > version.txt
+sed -i -E "s/^SCRIPT_VERSION=\"[^\"]*\"/SCRIPT_VERSION=\"${NEW_VERSION#v}\"/" disk_cleanup.sh
 ```
 
 ### 8. Commit on Release Branch

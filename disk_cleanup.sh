@@ -59,7 +59,7 @@ LOG_FILE="/var/log/disk_cleanup.log"
 # ============================================================================
 
 SCRIPT_NAME="disk_cleanup"
-SCRIPT_VERSION="1.0.4"
+SCRIPT_VERSION="1.0.12"
 EXEC_HOSTNAME=$(hostname 2>/dev/null || echo "unknown-host")
 
 # GitHub auto-update config
