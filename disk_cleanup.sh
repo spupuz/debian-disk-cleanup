@@ -597,7 +597,7 @@ cleanup_containerd_snapshots_super_safe() {
             if [[ -n "$running_docker_containers" ]]; then
                 # Batched: docker inspect accepts multiple container IDs in one call
                 local docker_snapshots
-                docker_snapshots=$(docker inspect --format='{{.GraphDriver.Data.MergedDir}}' $running_docker_containers 2>/dev/null | grep -oE '[a-f0-9]{64}' || echo "")
+                docker_snapshots=$(docker inspect --format='{{.GraphDriver.Data.MergedDir}}' "$running_docker_containers" 2>/dev/null | grep -oE '[a-f0-9]{64}' || echo "")
                 while IFS= read -r docker_snapshot; do
                     [[ -z "$docker_snapshot" ]] && continue
                     used_snapshot_map["$docker_snapshot"]=1
