@@ -602,9 +602,15 @@ cleanup_containerd_snapshots_super_safe() {
             local running_docker_containers
             running_docker_containers=$(docker ps -q 2>/dev/null || echo "")
             if [[ -n "$running_docker_containers" ]]; then
-                # Batched: docker inspect accepts multiple container IDs in one call
+                # Batched: docker inspect accepts multiple container IDs in one call.
+                # Use an array so the newline-separated IDs stay separate arguments
+                # (quoting the raw string would pass them as a single invalid ref).
+                local -a running_docker_ids=()
+                while IFS= read -r docker_id; do
+                    [[ -n "$docker_id" ]] && running_docker_ids+=("$docker_id")
+                done <<< "$running_docker_containers"
                 local docker_snapshots
-                docker_snapshots=$(docker inspect --format='{{.GraphDriver.Data.MergedDir}}' "$running_docker_containers" 2>/dev/null | grep -oE '[a-f0-9]{64}' || echo "")
+                docker_snapshots=$(docker inspect --format='{{.GraphDriver.Data.MergedDir}}' "${running_docker_ids[@]}" 2>/dev/null | grep -oE '[a-f0-9]{64}' || echo "")
                 while IFS= read -r docker_snapshot; do
                     [[ -z "$docker_snapshot" ]] && continue
                     used_snapshot_map["$docker_snapshot"]=1
@@ -869,6 +875,9 @@ for op in "${operations[@]}"; do
     escaped_op=$(escape_markdown_v2 "• ${op}")
     ops_summary+="${escaped_op}"$'\n'
 done
+
+# Re-read disk state after cleanup so the summary reflects the post-cleanup result
+parse_disk_space
 
 # Build final summary message with Markdown formatting
 summary_msg="$(escape_markdown_v2 "==========================================")"
