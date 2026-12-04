@@ -183,6 +183,32 @@ send_telegram() {
 }
 
 check_disk_space() {
+    parse_disk_space
+
+    local disk_info
+    disk_info="$(escape_markdown_v2 "Disk: ${DF_TOTAL_GB}G total, ${DF_USED_GB}G used, ${DF_AVAIL_GB}G free (${DF_PCT}% used)")"
+
+    log_message "INFO" "${disk_info}"
+
+    # Check minimum free space threshold
+    if [[ $DF_AVAIL_GB -le $MIN_FREE_GB ]]; then
+        local warning_msg
+        warning_msg="$(escape_markdown_v2 "⚠️ Free space (${DF_AVAIL_GB}G) below minimum threshold (${MIN_FREE_GB}G). Proceeding with forced cleanup.")"
+        log_message "WARN" "Low disk space: ${DF_AVAIL_GB}G (min: ${MIN_FREE_GB}G)"
+        send_telegram "⚠️ *Warning*: Free space *${DF_AVAIL_GB}G* is below minimum *${MIN_FREE_GB}G*. Cleanup proceeding forced."
+        return 1
+    fi
+
+    local ok_msg
+    ok_msg="$(escape_markdown_v2 "✅ Sufficient free space: ${DF_AVAIL_GB}G (minimum ${MIN_FREE_GB}G required)")"
+    log_message "INFO" "${ok_msg}"
+    return 0
+}
+
+# Parse df output once and export for reuse; avoids multiple df subprocess calls.
+# Returns: 0 = sufficient space, 1 = low space (forced cleanup), 2 = error
+# Populates globals: DF_AVAIL_GB, DF_USED_GB, DF_TOTAL_GB, DF_PCT
+parse_disk_space() {
     local df_output
     df_output=$(df -B1 / | tail -1)
     local used avail size pct
@@ -192,30 +218,11 @@ check_disk_space() {
     size=$(echo "$df_output" | awk '{print $2}')
     pct=$(echo "$df_output" | awk '{print $5}' | tr -d '%')
 
-    # Convert to GB
-    local used_gb avail_gb size_gb
-    used_gb=$((used / 1024 / 1024 / 1024))
-    avail_gb=$((avail / 1024 / 1024 / 1024))
-    size_gb=$((size / 1024 / 1024 / 1024))
-
-    local disk_info
-    disk_info="$(escape_markdown_v2 "Disk: ${size_gb}G total, ${used_gb}G used, ${avail_gb}G free (${pct}% used)")"
-
-    log_message "INFO" "${disk_info}"
-
-    # Check minimum free space threshold
-    if [[ $avail_gb -le $MIN_FREE_GB ]]; then
-        local warning_msg
-        warning_msg="$(escape_markdown_v2 "⚠️ Free space (${avail_gb}G) below minimum threshold (${MIN_FREE_GB}G). Proceeding with forced cleanup.")"
-        log_message "WARN" "Low disk space: ${avail_gb}G (min: ${MIN_FREE_GB}G)"
-        send_telegram "⚠️ *Warning*: Free space *${avail_gb}G* is below minimum *${MIN_FREE_GB}G*. Cleanup proceeding forced."
-        return 1
-    fi
-
-    local ok_msg
-    ok_msg="$(escape_markdown_v2 "✅ Sufficient free space: ${avail_gb}G (minimum ${MIN_FREE_GB}G required)")"
-    log_message "INFO" "${ok_msg}"
-    return 0
+    # Export for callers
+    DF_USED_GB=$((used / 1024 / 1024 / 1024))
+    DF_AVAIL_GB=$((avail / 1024 / 1024 / 1024))
+    DF_TOTAL_GB=$((size / 1024 / 1024 / 1024))
+    DF_PCT=$pct
 }
 
 # ============================================================================
@@ -788,7 +795,8 @@ fi
 
 # Performance optimization: skip cleanup entirely when free space is above
 # the configured threshold (cleanup only runs when free space < MIN_FREE_GB).
-if [ "$(df -B1 / | tail -1 | awk '{print $4}')" -lt $((MIN_FREE_GB * 1024 * 1024 * 1024)) ]; then
+parse_disk_space
+if [[ $DF_AVAIL_GB -le $MIN_FREE_GB ]]; then
     log_message "INFO" "Disk space below threshold ($MIN_FREE_GB GB), proceeding with cleanup"
 else
     log_message "INFO" "Disk space above threshold ($MIN_FREE_GB GB), skipping cleanup"
@@ -862,18 +870,13 @@ for op in "${operations[@]}"; do
     ops_summary+="${escaped_op}"$'\n'
 done
 
-# Get final disk space
-final_avail=$(df -B1 / | tail -1 | awk '{print $4}')
-final_avail_gb=$((final_avail / 1024 / 1024 / 1024))
-total_size_gb=$(( $(df -B1 / | tail -1 | awk '{print $2}') / 1024 / 1024 / 1024))
-
 # Build final summary message with Markdown formatting
 summary_msg="$(escape_markdown_v2 "==========================================")"
 summary_msg+="\n*🧹 Disk Cleanup Completed*"
 summary_msg+="\n*Host:* \`${EXEC_HOSTNAME}\`"
 summary_msg+="\n*Time:* $(date '+%Y-%m-%d %H:%M:%S')"
 summary_msg+="\n*Total operations:* ${#operations[@]}"
-summary_msg+="\n*Final disk state:* ${final_avail_gb}G free / ${total_size_gb}G total"
+summary_msg+="\n*Final disk state:* ${DF_AVAIL_GB}G free / ${DF_TOTAL_GB}G total"
 summary_msg+="\n\n*Operations performed:*"
 if [[ ${#operations[@]} -gt 0 ]] && [[ -n "$ops_summary" ]]; then
     summary_msg+="\n${ops_summary}"
@@ -889,8 +892,8 @@ log_message "INFO" "=========================================="
 log_message "INFO" "Disk Cleanup Script finished"
 log_message "INFO" "=========================================="
 
-# Final Telegram message
-send_telegram "🏁 *Disk Cleanup Script finished* on host \`${EXEC_HOSTNAME}\`. Check logs at ${LOG_FILE} for details."
+# Final Telegram message (reuses DF_AVAIL_GB/DF_TOTAL_GB from parse_disk_space)
+send_telegram "🏁 *Disk Cleanup Script finished* on host \`${EXEC_HOSTNAME}\`. Free: ${DF_AVAIL_GB}G/${DF_TOTAL_GB}G. Check logs at ${LOG_FILE} for details."
 
 log_message "INFO" "=========================================="
 log_message "INFO" "Disk Cleanup Script finished"
