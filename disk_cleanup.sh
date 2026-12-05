@@ -209,14 +209,12 @@ check_disk_space() {
 # Returns: 0 = sufficient space, 1 = low space (forced cleanup), 2 = error
 # Populates globals: DF_AVAIL_GB, DF_USED_GB, DF_TOTAL_GB, DF_PCT
 parse_disk_space() {
-    local df_output
-    df_output=$(df -B1 / | tail -1)
     local used avail size pct
-
-    used=$(echo "$df_output" | awk '{print $3}')
-    avail=$(echo "$df_output" | awk '{print $4}')
-    size=$(echo "$df_output" | awk '{print $2}')
-    pct=$(echo "$df_output" | awk '{print $5}' | tr -d '%')
+    # Parse one df record in one awk process instead of spawning tail, four
+    # awk processes, and tr on every disk-space check.
+    read -r size used avail pct < <(
+        df -B1 / | awk 'END { gsub("%", "", $5); print $2, $3, $4, $5 }'
+    )
 
     # Export for callers
     DF_USED_GB=$((used / 1024 / 1024 / 1024))
