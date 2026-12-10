@@ -210,8 +210,7 @@ check_disk_space() {
 # Populates globals: DF_AVAIL_GB, DF_USED_GB, DF_TOTAL_GB, DF_PCT
 parse_disk_space() {
     local used avail size pct
-    # Parse one df record in one awk process instead of spawning tail, four
-    # awk processes, and tr on every disk-space check.
+    # Single awk call extracts all fields; avoids 4 subprocess forks per call.
     read -r size used avail pct < <(
         df -B1 / | awk 'END { gsub("%", "", $5); print $2, $3, $4, $5 }'
     )
