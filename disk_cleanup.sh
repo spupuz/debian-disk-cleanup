@@ -126,14 +126,32 @@ fi
 # Utility Functions
 # ============================================================================
 
-# Escape Markdown V2 special characters
+# Escape Markdown V2 special characters (pure bash; avoids 29 sed subprocess calls)
+# Per MarkdownV2 spec: _ * [ ] ( ) ~ ` > # + - = | { } . ! \ must be escaped
 escape_markdown_v2() {
     local text="$1"
-    # Proper Markdown V2 escaping using sed
-    local special_chars='_*[()~#+\-=|{}!\\>'
-    local escaped
-    escaped=$(printf '%s' "$text" | sed 's/[][\(\)~#+=|{}\!\\>-]/\\&/g')
-    printf '%s' "$escaped"
+    # Pure bash replacement loop (replaces sed subprocess)
+    local result="$text"
+    result=${result//\\/\\\\}
+    result=${result//_/\\_}
+    result=${result//\*/\\*}
+    result=${result//\[/\\[}
+    result=${result//\]/\\]}
+    result=${result//\(/\\(}
+    result=${result//\)/\\)}
+    result=${result//~/\\~}
+    result=${result//\`/\\\`}
+    result=${result//>/\\>}
+    result=${result//#/\\#}
+    result=${result//+/\\+}
+    result=${result//-/\\-}
+    result=${result//=/\\=}
+    result=${result//|/\\|}
+    result=${result//\{/\\{}
+    result=${result//\}/\\\}}
+    result=${result//\./\\.}
+    result=${result//!/\\!}
+    printf '%s' "$result"
 }
 
 log_message() {
