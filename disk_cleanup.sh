@@ -190,10 +190,12 @@ send_telegram() {
     escaped_message=$(escape_markdown_v2 "$message")
 
     local url="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
-    # Build payload
-    local payload="chat_id=${TELEGRAM_CHAT_ID}&parse_mode=MarkdownV2&text=${escaped_message}"
-
-    if curl -s --max-time 15 -X POST "$url" -d "$payload" > /dev/null 2>&1; then
+    # URL-encode form fields so &, =, +, spaces, and non-ASCII in chat_id/text
+    # cannot corrupt the request body or inject extra parameters.
+    if curl -s --max-time 15 -X POST "$url" \
+        --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+        --data-urlencode "parse_mode=MarkdownV2" \
+        --data-urlencode "text=${escaped_message}" > /dev/null 2>&1; then
         log_message "INFO" "Telegram message sent successfully"
     else
         log_message "WARN" "Failed to send Telegram message"
