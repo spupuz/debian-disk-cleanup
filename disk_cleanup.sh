@@ -170,6 +170,17 @@ log_message() {
     fi
 }
 
+# Harden LOG_FILE against path traversal and arbitrary file writes.
+# LOG_FILE is sourced from the config file and later passed to `tee -a`.
+# An unchecked value lets a config editor append to an arbitrary file as root
+# (path traversal / arbitrary write, e.g. /etc/cron.d/...). Only allow logs
+# under /var/log, reject traversal sequences and symlinks, then fall back to
+# the default *before* logging anything so this warning itself is safe.
+if [[ "${LOG_FILE:-}" != /var/log/* ]] || [[ "${LOG_FILE}" == *..* ]] || [[ -L "${LOG_FILE}" ]]; then
+    LOG_FILE="/var/log/disk_cleanup.log"
+    log_message "WARN" "Invalid or unsafe LOG_FILE path ignored; using default ${LOG_FILE}"
+fi
+
 check_root() {
     if [[ $EUID -ne 0 ]]; then
         local err_msg="❌ Script must be run as root"
