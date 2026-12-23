@@ -107,6 +107,25 @@ for config_file in "${CONFIG_FILES[@]}"; do
                     else
                         if type log_message &>/dev/null; then log_message "WARN" "Invalid WHITELISTED_PATHS format, skipping"; fi
                     fi
+                    # Filter parsed paths down to safe entries only: reject any
+                    # traversal sequence and any entry that is not an existing
+                    # directory. Cleanup later runs `find`/`rm` as root on these
+                    # paths, so an unchecked ".."/non-dir value could widen the
+                    # blast radius beyond the intended whitelisted tree.
+                    _wp_safe=()
+                    for _wp_path in "${WHITELISTED_PATHS[@]}"; do
+                        [[ -z "$_wp_path" ]] && continue
+                        if [[ "$_wp_path" == *..* ]]; then
+                            if type log_message &>/dev/null; then log_message "WARN" "Ignoring WHITELISTED_PATHS entry with traversal: ${_wp_path}"; fi
+                            continue
+                        fi
+                        if [[ ! -d "$_wp_path" ]]; then
+                            if type log_message &>/dev/null; then log_message "WARN" "Ignoring WHITELISTED_PATHS entry (not a directory): ${_wp_path}"; fi
+                            continue
+                        fi
+                        _wp_safe+=("$_wp_path")
+                    done
+                    WHITELISTED_PATHS=("${_wp_safe[@]}")
                     ;;
                 *)
                     if type log_message &>/dev/null; then log_message "WARN" "Unknown configuration key: ${key}, skipping"; fi
