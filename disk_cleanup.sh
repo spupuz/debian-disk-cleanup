@@ -353,14 +353,24 @@ while [[ $# -gt 0 ]]; do
             DRY_RUN=true
             shift
             ;;
+        --force|-f)
+            FORCE_MODE=true
+            shift
+            ;;
+        --no-update)
+            AUTO_UPDATE=false
+            shift
+            ;;
         --help|-h)
             cat <<'EOF'
-Usage: disk_cleanup.sh [--help] [--version] [--dry-run]
+Usage: disk_cleanup.sh [--help] [--version] [--dry-run] [--force] [--no-update]
 
 Options:
   --help, -h       Show this help message and exit
   --version, -v    Print the script version and exit
   --dry-run        Preview actions without performing them
+  --force, -f      Skip interactive Docker prune confirmation
+  --no-update      Disable the GitHub auto-update check on startup
 
 Environment:
   DRY_RUN=true     Same as --dry-run
@@ -376,19 +386,21 @@ EOF
             echo "disk_cleanup.sh $SCRIPT_VERSION"
             exit 0
             ;;
+        --force|-f)
+            FORCE_MODE=true
+            shift
+            ;;
+        --no-update)
+            AUTO_UPDATE=false
+            shift
+            ;;
         --*)
             echo "Error: unknown option: $1" >&2
             echo "Use --help for usage." >&2
             exit 2
             ;;
-        *)
-            echo "Error: unexpected argument: $1" >&2
-            echo "Use --help for usage." >&2
-            exit 2
-            ;;
     esac
 done
-
 # Run auto-update synchronously (short timeouts: ~5s max if no update, ~15s for full update)
 if [ "${AUTO_UPDATE:-true}" = "true" ] && command -v curl &>/dev/null; then
     auto_update "$@"
