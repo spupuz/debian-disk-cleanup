@@ -33,13 +33,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Get latest release version from GitHub
-LATEST_VERSION=$(curl -sf --connect-timeout 10 --max-time 15 "https://raw.githubusercontent.com/spupuz/debian-disk-cleanup/main/version.txt" 2>/dev/null || echo "1.0.0")
+LATEST_VERSION=$(curl -sf --retry 3 --retry-delay 2 --connect-timeout 10 --max-time 15 "https://raw.githubusercontent.com/spupuz/debian-disk-cleanup/main/version.txt" 2>/dev/null || echo "1.0.0")
 
 echo "Installing debian-disk-cleanup v$LATEST_VERSION"
 
 # Download the script
 INSTALL_SCRIPT="$INSTALL_DIR/disk_cleanup.sh"
-curl -sfL "https://raw.githubusercontent.com/spupuz/debian-disk-cleanup/main/disk_cleanup.sh" -o "$INSTALL_SCRIPT" 2>/dev/null || {
+curl -sfL --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/spupuz/debian-disk-cleanup/main/disk_cleanup.sh" -o "$INSTALL_SCRIPT" 2>/dev/null || {
     echo "ERROR: Failed to download disk_cleanup.sh"
     exit 1
 }
@@ -50,7 +50,7 @@ chmod +x "$INSTALL_SCRIPT"
 # Install configuration file
 CONFIG_FILE="$CONFIG_DIR/disk_cleanup.conf"
 if [[ ! -f "$CONFIG_FILE" ]]; then
-    if curl -sfL "https://raw.githubusercontent.com/spupuz/debian-disk-cleanup/main/disk_cleanup_config.cfg" -o "$CONFIG_FILE" 2>/dev/null; then
+    if curl -sfL --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/spupuz/debian-disk-cleanup/main/disk_cleanup_config.cfg" -o "$CONFIG_FILE" 2>/dev/null; then
         echo "Created default config at $CONFIG_FILE"
         echo "Please edit $CONFIG_FILE to set your Telegram credentials and preferences"
     else
