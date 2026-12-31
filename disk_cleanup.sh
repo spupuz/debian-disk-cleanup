@@ -178,8 +178,6 @@ escape_markdown_v2() {
 log_message() {
     local level="$1"
     local message="$2"
-    local escaped_msg
-    escaped_msg=$(escape_markdown_v2 "$message")
     local timestamp
     timestamp=$(date '+%Y-%m-%d %H:%M:%S')
     # Log to file if enabled
