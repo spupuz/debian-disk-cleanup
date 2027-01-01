@@ -235,8 +235,9 @@ send_telegram() {
 }
 
 check_disk_space() {
-    parse_disk_space
-
+    # NOTE: DF_* globals are already populated by parse_disk_space() called in
+    # main() before this function; do not re-run df/awk here (avoids a
+    # redundant subprocess fork on every execution).
     local disk_info
     disk_info="$(escape_markdown_v2 "Disk: ${DF_TOTAL_GB}G total, ${DF_USED_GB}G used, ${DF_AVAIL_GB}G free (${DF_PCT}% used)")"
 
