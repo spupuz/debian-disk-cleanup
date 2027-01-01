@@ -405,14 +405,6 @@ EOF
             echo "disk_cleanup.sh $SCRIPT_VERSION"
             exit 0
             ;;
-        --force|-f)
-            FORCE_MODE=true
-            shift
-            ;;
-        --no-update)
-            AUTO_UPDATE=false
-            shift
-            ;;
         --*)
             echo "Error: unknown option: $1" >&2
             echo "Use --help for usage." >&2
